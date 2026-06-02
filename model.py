@@ -235,3 +235,4 @@ with torch.no_grad():
     enc_outputs, enc_hidden = encoder(input_ids)
     print(f'encoder outputs: {enc_outputs.shape}')
     print(f'encoder hidden:  {enc_hidden.shape}')
+
