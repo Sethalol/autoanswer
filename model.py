@@ -135,7 +135,7 @@ class Decoder(nn.Module):
         self.pad_idx = pad_idx
 
         self.attention = Attention(hidden_dim)
-        self.embadding = nn.Embedding(
+        self.embedding = nn.Embedding(
             vocab_size,
             embedding_dim,
             padding_idx=pad_idx
@@ -236,3 +236,33 @@ with torch.no_grad():
     print(f'encoder outputs: {enc_outputs.shape}')
     print(f'encoder hidden:  {enc_hidden.shape}')
 
+
+def translate(sentence, max_length=50):
+    model.eval()
+    with torch.no_grad():
+        input_ids, _ = tokenize_batch(sentence, max_length=max_length)
+        input_ids = input_ids.to(device)
+
+        enc_outputs, enc_hidden = encoder(input_ids)
+
+        sos_token_id = tokenizer.cls_token_id
+        eos_token_id = tokenizer.sep_token_id
+
+        input_token = torch.tensor([sos_token_id]).to(device)
+        translated_tokens = []
+        dec_hidden = enc_hidden
+
+        for _ in range(max_length):
+            output, dec_hidden, _ = decoder(input_token, dec_hidden, enc_outputs)
+            pred_token = output.argmax(dim=-1)
+
+            if pred_token.item() == eos_token_id:
+                break
+
+            translated_tokens.append(pred_token.item())
+            input_token = pred_token
+
+        result = tokenizer.decode(translated_tokens, skip_special_tokens=True)
+        return result
+    
+print(translate('Hello, suck my gear'))
