@@ -3,6 +3,8 @@ import nltk
 import numpy as np
 import torch
 import torch.nn as nn
+import torch.optim as optim
+from torch.utils.data import Dataset, DataLoader
 import transformers
 from transformers import AutoTokenizer, AutoModel
 from nltk.stem import PorterStemmer, SnowballStemmer
@@ -264,5 +266,72 @@ def translate(sentence, max_length=50):
 
         result = tokenizer.decode(translated_tokens, skip_special_tokens=True)
         return result
+
+class TranslationDataset(Dataset):
+    def __init__(self, dataframe: pd.DataFrame, tokenizer, max_length=128):
+        self.data = dataframe.dropna().reset_index(drop=True)
+        self.tokenizer = tokenizer
+        self.max_length = max_length
+
+    def __len__(self):
+        return len(self.data)
     
-print(translate('Hello, suck my gear'))
+    def __getitem__(self, idx):
+        src = self.data.iloc[idx]['eng']
+        tgt = self.data.iloc[idx]['ru']
+
+        src_enc = self.tokenizer(src, padding=self.max_length, truncation=True, max_length=self.max_length, return_tensors='pt')
+        tgt_enc = self.tokenizer(tgt, padding=self.max_length, truncation=True, max_length=self.max_length, return_tensors='pt')
+
+        return (
+            src_enc['input_ids'].squeeze(0),
+            tgt_enc['input_ids'].squeeze(0)
+        )
+
+def train(model, dataloader, optimizer, criterion, clip=1.0):
+    model.train()
+    epoch_loss=0
+
+    for i, (src, tgt) in enumerate(dataloader):
+        scr, tgt = src.to(device), tgt.to(device)
+        
+        optimizer.zero_grad()
+        output = model(src, tgt)
+
+        output = output[:, 1:].reshape(-1, decoder.vocab_size)
+        tgt = tgt[:, 1:].reshape(-1)
+        loss = criterion(output, tgt)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), clip)
+
+        optimizer.step()
+        epoch_loss += loss.item()
+
+        if i % 100 == 0:
+            print(f'  Batch {i}/{len(dataloader)} | Loss: {loss.item():.4f}')
+
+    return epoch_loss / len(dataloader)
+
+BATCH_SIZE = 32
+N_EPOCHS = 10
+LEARNING_RATE = 0.001
+
+dataset = TranslationDataset(df_stem, tokenizer)
+dataloader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True)
+
+optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
+criterion = nn.CrossEntropyLoss(ignore_index=PAD_IDX)
+
+best_loss = float('inf')
+
+for epoch in range(N_EPOCHS):
+    print(f'\nEpoch {epoch+1}/{N_EPOCHS}')
+    train_loss = train(model, dataloader, optimizer, criterion)
+    print(f'Train Loss: {train_loss:.4f}')
+
+    if train_loss < best_loss:
+        best_loss = train_loss
+        torch.save(model.state_dict(), 'best_model.pt')
+        print('  ✓ Модель сохранена')
+
+    print(f'  Перевод: {translate("Hello nigga, suck my balls")}')
