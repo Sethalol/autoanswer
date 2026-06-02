@@ -105,15 +105,6 @@ class Encoder(torch.nn.Module):
         ))
         
         return outputs, hidden
-    
-    def tokenize(self, sentences, max_length=128):
-        encoded = self.tokenizer(
-            sentences,
-            padding=True,
-            truncation=True,
-            max_length=max_length,
-            return_tensors='pt'
-        )
 
 class Attention(nn.Module):
     def __init__(self, hidden_dim):
@@ -135,6 +126,7 @@ class Decoder(nn.Module):
         self.hidden_dim = hidden_dim
         self.num_layers = num_layers
         self.pad_idx = pad_idx
+        self.vocab_size = vocab_size
 
         self.attention = Attention(hidden_dim)
         self.embedding = nn.Embedding(
@@ -280,8 +272,10 @@ class TranslationDataset(Dataset):
         src = self.data.iloc[idx]['eng']
         tgt = self.data.iloc[idx]['ru']
 
-        src_enc = self.tokenizer(src, padding=self.max_length, truncation=True, max_length=self.max_length, return_tensors='pt')
-        tgt_enc = self.tokenizer(tgt, padding=self.max_length, truncation=True, max_length=self.max_length, return_tensors='pt')
+        src_enc = self.tokenizer(src, padding='max_length', truncation=True,
+                              max_length=self.max_length, return_tensors='pt')
+        tgt_enc = self.tokenizer(tgt, padding='max_length', truncation=True,
+                              max_length=self.max_length, return_tensors='pt')
 
         return (
             src_enc['input_ids'].squeeze(0),
