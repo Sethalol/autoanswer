@@ -1,5 +1,3 @@
-Конечно! Вот готовый README.md, который ты можешь просто скопировать и вставить:
-
 ```markdown
 # Seq2Seq Neural Machine Translation (English → Russian)
 
